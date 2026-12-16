@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>BR CODM — Ravageur & AK117 Mythique</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0f17;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #topHud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      display: flex;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    #killFeed {
+      position: fixed;
+      top: 52px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 12;
+      pointer-events: none;
+      max-width: 70vw;
+    }
+
+    .kill-item {
+      background: rgba(15, 23, 42, 0.86);
+      border-left: 3px solid #38bdf8;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .kill-item.mythic {
+      border-left-color: #ff3b8d;
+      box-shadow: 0 0 10px rgba(255, 59, 141, 0.3);
+    }
+
+    #centerBanner {
+      position: fixed;
+      top: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 59, 141, 0.24);
+      border: 1px solid #ff3b8d;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13px;
+      z-index: 15;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #loadoutBar {
+      position: fixed;
+      top: 52px;
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 11;
+      max-width: 58vw;
+    }
+
+    select, .hud-btn {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: auto;
+    }
+
+    .hud-btn.active-mode {
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.85);
+    }
+
+    #vitalsBox {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(260px, 44vw);
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 7px 10px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .bar-row:last-child { margin-bottom: 0; }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill { height: 100%; width: 100%; }
+    .bar-fill.armor { background: #38bdf8; }
+    .bar-fill.hp { background: #22c55e; }
+
+    #joystickZone {
+      position: fixed;
+      left: 18px;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      width: 126px;
+      height: 126px;
+      z-index: 12;
+      touch-action: none;
+    }
+
+    #joystickBase {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.14);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+    }
+
+    #joystickKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-top: -24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.78);
+      border: 2px solid #fff;
+    }
+
+    #actionPad {
+      position: fixed;
+      right: 14px;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(2, 60px);
+      gap: 9px;
+      z-index: 12;
+      touch-action: none;
+    }
+
+    .action-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(30, 41, 59, 0.85);
+      touch-action: none;
+    }
+
+    .action-btn.fire, .action-btn.active {
+      background: rgba(239, 68, 68, 0.92);
+      border-color: #fca5a5;
+    }
+
+    .action-btn.skill { background: rgba(245, 158, 11, 0.88); }
+    .action-btn.revive { background: rgba(34, 197, 94, 0.92); }
+
+    /* Ajustements spécifiques quand l'écran est en mode paysage */
+    @media (orientation: landscape) {
+      #loadoutBar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        max-width: 52vw;
+      }
+
+      #vitalsBox {
+        width: min(240px, 32vw);
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+
+      #joystickZone {
+        left: max(22px, env(safe-area-inset-left));
+        bottom: max(18px, env(safe-area-inset-bottom));
+      }
+
+      #actionPad {
+        right: max(22px, env(safe-area-inset-right));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        grid-template-columns: repeat(3, 56px);
+        gap: 8px;
+      }
+
+      .action-btn {
+        width: 56px;
+        height: 56px;
+      }
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(400px, 100%);
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-card label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .modal-actions { display: flex; justify-content: flex-end; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="topHud">
+    <div class="stat-pill">
+      <span id="aliveCount">VIVANTS: 5</span>
+      <span id="killCounter">KILLS: 0</span>
+      <span id="zoneInfo">ZONE: 100%</span>
+    </div>
+    <div class="top-actions">
+      <button id="btnLandscape" class="hud-btn">↻ PAYSAGE</button>
+      <button id="btnSettings" class="hud-btn">⚙ PARAMÈTRES</button>
+    </div>
+  </div>
+
+  <div id="killFeed"></div>
+  <div id="centerBanner" class="hidden"></div>
+
+  <div id="loadoutBar">
+    <select id="selectClass">
+      <option value="ravageur">Classe: Ravageur (Rage + Assaut)</option>
+      <option value="eclaireur">Classe: Éclaireur (Vitesse)</option>
+      <option value="soutien">Classe: Soutien (Soins/Revive)</option>
+      <option value="defense">Classe: Défense (Armure)</option>
+    </select>
+    <select id="selectSkin">
+      <option value="Ravageur Cyber-Rouge">Skin: Cyber-Rouge</option>
+      <option value="Obsidienne Mythique">Skin: Obsidienne Mythique</option>
+      <option value="Émeraude Tactique">Skin: Émeraude Tactique</option>
+    </select>
+    <select id="selectWeapon">
+      <option value="ak117_mythic">★ AK117 MYTHIQUE</option>
+      <option value="m4_tactical">M4 Tactique</option>
+    </select>
+    <button id="btnRespawn" class="hud-btn hidden">RÉAPPARAÎTRE</button>
+  </div>
+
+  <div id="vitalsBox">
+    <div class="bar-row">
+      <span>ARMURE</span>
+      <div class="bar-track"><div id="armorFill" class="bar-fill armor"></div></div>
+      <span id="armorText">100</span>
+    </div>
+    <div class="bar-row">
+      <span>PV</span>
+      <div class="bar-track"><div id="hpFill" class="bar-fill hp"></div></div>
+      <span id="hpText">100</span>
+    </div>
+  </div>
+
+  <div id="joystickZone">
+    <div id="joystickBase">
+      <div id="joystickKnob"></div>
+    </div>
+  </div>
+
+  <div id="actionPad">
+    <button id="btnSkill" class="action-btn skill">RAGE</button>
+    <button id="btnAds" class="action-btn ads">ADS</button>
+    <button id="btnSlide" class="action-btn move">GLISSER</button>
+    <button id="btnJump" class="action-btn move">SAUT</button>
+    <button id="btnRevive" class="action-btn revive hidden">RÉANIMER</button>
+    <button id="btnFire" class="action-btn fire">TIRER</button>
+  </div>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Paramètres Android</h2>
+      <label>Orientation
+        <select id="optOrientation">
+          <option value="landscape" selected>Paysage (Recommandé BR)</option>
+          <option value="any">Automatique / Portrait</option>
+        </select>
+      </label>
+      <label>Qualité Graphique
+        <select id="optQuality">
+          <option value="low" selected>Bas (Anti-crash / Batterie)</option>
+          <option value="medium">Moyen</option>
+          <option value="high">Élevé (Aura AK117)</option>
+        </select>
+      </label>
+      <label>Limite FPS
+        <select id="optFps">
+          <option value="60" selected>60 FPS</option>
+          <option value="30">30 FPS</option>
+        </select>
+      </label>
+      <label>Mode de Tir
+        <select id="optFireMode">
+          <option value="manual" selected>Manuel</option>
+          <option value="auto">Tir Automatique</option>
+        </select>
+      </label>
+      <label>Sensibilité : <span id="sensVal">1.0</span>
+        <input id="optSens" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+      </label>
+      <label>Volume : <span id="volVal">70%</span>
+        <input id="optVol" type="range" min="0" max="1" step="0.05" value="0.7" />
+      </label>
+      <div class="modal-actions">
+        <button id="btnCloseSettings" class="hud-btn">FERMER</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      window.addEventListener("error", (e) => {
+        console.warn("[BR-CODM] Erreur interceptée:", e.message);
+      });
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const settings = {
+        orientation: "landscape",
+        quality: "low",
+        fpsCap: 60,
+        fireMode: "manual",
+        sens: 1.0,
+        volume: 0.7,
+        tppOffsetX: 50,
+        tppLead: 70,
+      };
+
+      const btnLandscape = document.getElementById("btnLandscape");
+      const optOrientation = document.getElementById("optOrientation");
+
+      async function applyLandscapeMode(forceFullscreen = false) {
+        try {
+          if (forceFullscreen && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+            await document.documentElement.requestFullscreen().catch(() => {});
+          }
+          if (screen.orientation && typeof screen.orientation.lock === "function") {
+            if (settings.orientation === "landscape") {
+              await screen.orientation.lock("landscape").catch(() => {});
+            } else if (typeof screen.orientation.unlock === "function") {
+              screen.orientation.unlock();
+            }
+          }
+        } catch (_) {}
+        btnLandscape.classList.toggle("active-mode", settings.orientation === "landscape");
+        showBanner(settings.orientation === "landscape" ? "MODE PAYSAGE ACTIVÉ" : "ORIENTATION LIBRE");
+      }
+
+      btnLandscape.addEventListener("click", () => {
+        settings.orientation = settings.orientation === "landscape" ? "any" : "landscape";
+        optOrientation.value = settings.orientation;
+        applyLandscapeMode(true);
+      });
+
+      optOrientation.addEventListener("change", (e) => {
+        settings.orientation = e.target.value;
+        applyLandscapeMode(settings.orientation === "landscape");
+      });
+
+      // Tentative d'activation paysage au premier toucher utilisateur (requis par certains navigateurs mobiles)
+      window.addEventListener("pointerdown", function onceOrient() {
+        if (settings.orientation === "landscape") {
+          applyLandscapeMode(false);
+        }
+        window.removeEventListener("pointerdown", onceOrient);
+      }, { passive: true });
+
+      const state = {
+        worldSize: 2200,
+        paused: false,
+        ads: false,
+        firing: false,
+        sliding: false,
+        slideTimer: 0,
+        jumpZ: 0,
+        jumpVel: 0,
+        recoilOffset: 0,
+        lastShotAt: 0,
+        skillActiveUntil: 0,
+        skillReadyAt: 0,
+        camX: 1100,
+        camY: 1100,
+        zone: { x: 1100, y: 1100, radius: 1050, targetRadius: 240, shrinkSpeed: 4 },
+        buildings: [
+          { x: 520, y: 520, w: 210, h: 150 },
+          { x: 1480, y: 560, w: 220, h: 160 },
+          { x: 1000, y: 1020, w: 240, h: 170 },
+          { x: 600, y: 1560, w: 210, h: 150 },
+          { x: 1520, y: 1520, w: 220, h: 160 },
+        ],
+        loots: [
+          { id: "l1", x: 1140, y: 1220, type: "ak117_mythic", active: true },
+          { id: "l2", x: 1220, y: 1140, type: "plate", active: true },
+          { id: "l3", x: 1020, y: 1140, type: "medkit", active: true },
+        ],
+        killFeed: [],
+        player: {
+          id: "me",
+          name: "TOI_RAVAGEUR",
+          team: "alpha",
+          classId: "ravageur",
+          skin: "Ravageur Cyber-Rouge",
+          weaponId: "ak117_mythic",
+          x: 1100,
+          y: 1200,
+          aim: -0.35,
+          hp: 100,
+          armor: 100,
+          downed: false,
+          kills: 0,
+        },
+        ally: {
+          id: "ally_1",
+          name: "ALLIÉ_MADA",
+          isAlly: true,
+          team: "alpha",
+          classId: "soutien",
+          skin: "Émeraude Tactique",
+          weaponId: "m4_tactical",
+          x: 1040,
+          y: 1240,
+          aim: 0,
+          hp: 60,
+          armor: 20,
+          downed: true,
+          reviveProgress: 0,
+        },
+        bots: [
+          { id: "b1", name: "BOT_MADA_01", isBot: true, team: "bots", classId: "ravageur", skin: "Obsidienne Mythique", weaponId: "ak117_mythic", x: 1320, y: 1140, aim: Math.PI, hp: 100, armor: 50, downed: false, aiTimer: 0, dir: Math.PI, lastShot: 0 },
+          { id: "b2", name: "BOT_STRIKER_02", isBot: true, team: "bots", classId: "defense", skin: "Désert Rouge", weaponId: "m4_tactical", x: 920, y: 1320, aim: 0, hp: 100, armor: 70, downed: false, aiTimer: 0, dir: 0.4, lastShot: 0 },
+          { id: "b3", name: "BOT_COBRA_03", isBot: true, team: "bots", classId: "eclaireur", skin: "Émeraude Tactique", weaponId: "m4_tactical", x: 1260, y: 1350, aim: -2.2, hp: 100, armor: 50, downed: false, aiTimer: 0, dir: -2.1, lastShot: 0 },
+        ],
+      };
+
+      const bulletPool = Array.from({ length: 28 }, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, mythic: false }));
+      const particlePool = Array.from({ length: 36 }, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, color: "#ff3b8d" }));
+
+      function spawnBullet(x, y, angle, mythic) {
+        const b = bulletPool.find((i) => !i.active);
+        if (!b) return;
+        b.active = true; b.x = x; b.y = y; b.vx = Math.cos(angle) * 960; b.vy = Math.sin(angle) * 960; b.life = 0.42; b.mythic = mythic;
+      }
+
+      function spawnParticles(x, y, color, count = 4) {
+        const maxC = settings.quality === "low" ? 2 : count;
+        let n = 0;
+        for (const p of particlePool) {
+          if (!p.active) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 60 + Math.random() * 120;
+            p.active = true; p.x = x; p.y = y; p.vx = Math.cos(ang) * spd; p.vy = Math.sin(ang) * spd; p.life = 0.22; p.color = color;
+            if (++n >= maxC) break;
+          }
+        }
+      }
+
+      let audioCtx = null;
+      function playShotSound(isMythic) {
+        if (settings.volume <= 0) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = isMythic ? "sawtooth" : "triangle";
+          osc.frequency.setValueAtTime(isMythic ? 240 : 175, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(55, audioCtx.currentTime + 0.075);
+          gain.gain.setValueAtTime(0.07 * settings.volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.075);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+        } catch (_) {}
+      }
+
+      function showBanner(text) {
+        const el = document.getElementById("centerBanner");
+        el.textContent = text;
+        el.classList.remove("hidden");
+        clearTimeout(showBanner._t);
+        showBanner._t = setTimeout(() => el.classList.add("hidden"), 1700);
+      }
+
+      function pushKill(killer, victim, weapon, isMythic) {
+        state.killFeed.unshift({ killer, victim, weapon, isMythic });
+        if (state.killFeed.length > 4) state.killFeed.length = 4;
+      }
+
+      function resizeCanvas() {
+        const dpr = settings.quality === "low" ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+        canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+        canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 120));
+      resizeCanvas();
+
+      document.addEventListener("visibilitychange", () => {
+        state.paused = document.hidden;
+        if (state.paused) state.firing = false;
+      });
+
+      const joyZone = document.getElementById("joystickZone");
+      const joyKnob = document.getElementById("joystickKnob");
+      let joyTouchId = null;
+      const moveVec = { x: 0, y: 0 };
+
+      joyZone.addEventListener("touchstart", (e) => {
+        joyTouchId = e.changedTouches[0].identifier;
+        updateJoy(e.changedTouches[0]);
+      }, { passive: true });
+      joyZone.addEventListener("touchmove", (e) => {
+        for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoy(t);
+      }, { passive: true });
+      const resetJoy = () => { joyTouchId = null; moveVec.x = 0; moveVec.y = 0; joyKnob.style.transform = "translate(0px,0px)"; };
+      joyZone.addEventListener("touchend", resetJoy, { passive: true });
+      joyZone.addEventListener("touchcancel", resetJoy, { passive: true });
+
+      function updateJoy(t) {
+        const r = joyZone.getBoundingClientRect();
+        let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy);
+        if (d > 40) { dx = (dx / d) * 40; dy = (dy / d) * 40; }
+        moveVec.x = dx / 40; moveVec.y = dy / 40;
+        joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+      }
+
+      let aimTouchId = null, lastAimX = 0, lastAimY = 0;
+      canvas.addEventListener("touchstart", (e) => {
+        for (const t of e.changedTouches) {
+          if (t.clientX > window.innerWidth * 0.35 && aimTouchId === null) {
+            aimTouchId = t.identifier; lastAimX = t.clientX; lastAimY = t.clientY;
+          }
+        }
+      }, { passive: true });
+      canvas.addEventListener("touchmove", (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === aimTouchId) {
+            state.player.aim += ((t.clientX - lastAimX) + (t.clientY - lastAimY) * 0.25) * 0.0085 * settings.sens;
+            lastAimX = t.clientX; lastAimY = t.clientY;
+          }
+        }
+      }, { passive: true });
+      canvas.addEventListener("touchend", (e) => {
+        for (const t of e.changedTouches) if (t.identifier === aimTouchId) aimTouchId = null;
+      }, { passive: true });
+
+      const btnFire = document.getElementById("btnFire");
+      const btnAds = document.getElementById("btnAds");
+      const btnSlide = document.getElementById("btnSlide");
+      const btnJump = document.getElementById("btnJump");
+      const btnSkill = document.getElementById("btnSkill");
+      const btnRevive = document.getElementById("btnRevive");
+      const btnRespawn = document.getElementById("btnRespawn");
+
+      btnFire.addEventListener("touchstart", () => { state.firing = true; btnFire.classList.add("active"); }, { passive: true });
+      btnFire.addEventListener("touchend", () => { state.firing = false; btnFire.classList.remove("active"); }, { passive: true });
+      btnAds.addEventListener("click", () => { state.ads = !state.ads; btnAds.classList.toggle("active", state.ads); });
+      btnSlide.addEventListener("click", () => { if (!state.sliding) { state.sliding = true; state.slideTimer = 0.42; } });
+      btnJump.addEventListener("click", () => { if (state.jumpZ <= 0) state.jumpVel = 240; });
+
+      btnSkill.addEventListener("click", () => {
+        const now = performance.now();
+        if (now >= state.skillReadyAt) {
+          state.skillActiveUntil = now + 4500;
+          state.skillReadyAt = now + 11000;
+          showBanner("RAGE RAVAGEUR ACTIVÉE (+DÉGÂTS & VITESSE)");
+        }
+      });
+
+      btnRevive.addEventListener("click", () => {
+        if (state.ally.downed && state.ally.hp > 0) {
+          state.ally.reviveProgress = Math.min(100, state.ally.reviveProgress + 35);
+          if (state.ally.reviveProgress >= 100) {
+            state.ally.downed = false;
+            state.ally.reviveProgress = 0;
+            state.ally.hp = 70;
+            showBanner("ALLIÉ RÉANIMÉ !");
+          }
+        }
+      });
+
+      btnRespawn.addEventListener("click", () => {
+        state.player.hp = 100;
+        state.player.armor = 100;
+        state.player.downed = false;
+        state.player.x = 1100;
+        state.player.y = 1200;
+        btnRespawn.classList.add("hidden");
+      });
+
+      document.getElementById("selectClass").addEventListener("change", (e) => { state.player.classId = e.target.value; });
+      document.getElementById("selectSkin").addEventListener("change", (e) => { state.player.skin = e.target.value; });
+      document.getElementById("selectWeapon").addEventListener("change", (e) => { state.player.weaponId = e.target.value; });
+
+      const modal = document.getElementById("settingsModal");
+      document.getElementById("btnSettings").addEventListener("click", () => modal.classList.remove("hidden"));
+      document.getElementById("btnCloseSettings").addEventListener("click", () => modal.classList.add("hidden"));
+      document.getElementById("optQuality").addEventListener("change", (e) => { settings.quality = e.target.value; resizeCanvas(); });
+      document.getElementById("optFps").addEventListener("change", (e) => { settings.fpsCap = Number(e.target.value) || 60; });
+      document.getElementById("optFireMode").addEventListener("change", (e) => { settings.fireMode = e.target.value; });
+      document.getElementById("optSens").addEventListener("input", (e) => { settings.sens = Number(e.target.value); document.getElementById("sensVal").textContent = settings.sens.toFixed(1); });
+      document.getElementById("optVol").addEventListener("input", (e) => { settings.volume = Number(e.target.value); document.getElementById("volVal").textContent = Math.round(settings.volume * 100) + "%"; });
+
+      function damageEntity(ent, rawDmg) {
+        let dmg = rawDmg;
+        if (ent.armor > 0) {
+          const abs = Math.min(ent.armor, dmg);
+          ent.armor -= abs;
+          dmg -= abs;
+        }
+        if (dmg > 0) ent.hp = Math.max(0, ent.hp - dmg);
+      }
+
+      function tryShoot(now) {
+        const isMythic = state.player.weaponId === "ak117_mythic";
+        if (now - state.lastShotAt < (isMythic ? 95 : 120)) return;
+        state.lastShotAt = now;
+        playShotSound(isMythic);
+        state.recoilOffset = Math.min(10, state.recoilOffset + 3);
+        const mx = state.player.x + Math.cos(state.player.aim) * 28;
+        const my = state.player.y + Math.sin(state.player.aim) * 28;
+        spawnBullet(mx, my, state.player.aim, isMythic);
+        spawnParticles(mx, my, isMythic ? "#ff3b8d" : "#38bdf8", 4);
+
+        const rageMult = (now < state.skillActiveUntil && state.player.classId === "ravageur") ? 1.25 : 1.0;
+        const baseDmg = (isMythic ? 28 : 21) * rageMult;
+
+        for (const bot of state.bots) {
+          if (bot.hp <= 0) continue;
+          const dist = Math.hypot(bot.x - state.player.x, bot.y - state.player.y);
+          if (dist > 560) continue;
+          let diff = Math.abs(Math.atan2(bot.y - state.player.y, bot.x - state.player.x) - state.player.aim);
+          if (diff > Math.PI) diff = Math.abs(diff - Math.PI * 2);
+          if (diff < (state.ads ? 0.17 : 0.3)) {
+            damageEntity(bot, baseDmg * (dist < 120 ? 1.35 : 1.0));
+            spawnParticles(bot.x, bot.y, isMythic ? "#ff3b8d" : "#facc15", 5);
+            if (bot.hp <= 0) {
+              state.player.kills += 1;
+              const wLabel = isMythic ? "AK117 [MYTHIQUE]" : "M4 Tactique";
+              pushKill(state.player.name, bot.name, wLabel, isMythic);
+              showBanner(`ÉLIMINATION • ${bot.name} (${state.player.kills} KILLS)`);
+            }
+            break;
+          }
+        }
+      }
+
+      function update(dt, now) {
+        if (state.paused) return;
+        const p = state.player;
+        const rageBoost = (now < state.skillActiveUntil && p.classId === "ravageur") ? 1.2 : 1.0;
+        const baseSpd = (p.classId === "ravageur" ? 215 : p.classId === "eclaireur" ? 235 : 190) * rageBoost;
+        const spd = state.sliding ? baseSpd * 1.65 : state.ads ? baseSpd * 0.72 : baseSpd;
+
+        if (!p.downed && p.hp > 0) {
+          p.x = Math.max(30, Math.min(state.worldSize - 30, p.x + moveVec.x * spd * dt));
+          p.y = Math.max(30, Math.min(state.worldSize - 30, p.y + moveVec.y * spd * dt));
+        }
+
+        if (state.sliding && (state.slideTimer -= dt) <= 0) state.sliding = false;
+        if (state.jumpZ > 0 || state.jumpVel > 0) {
+          state.jumpZ += state.jumpVel * dt; state.jumpVel -= 620 * dt;
+          if (state.jumpZ <= 0) { state.jumpZ = 0; state.jumpVel = 0; }
+        }
+        state.recoilOffset = Math.max(0, state.recoilOffset - 22 * dt);
+
+        if (state.zone.radius > state.zone.targetRadius) {
+          state.zone.radius = Math.max(state.zone.targetRadius, state.zone.radius - state.zone.shrinkSpeed * dt);
+        }
+        if (Math.hypot(p.x - state.zone.x, p.y - state.zone.y) > state.zone.radius && p.hp > 0) {
+          p.hp = Math.max(0, p.hp - 4.5 * dt);
+        }
+
+        for (const item of state.loots) {
+          if (item.active && Math.hypot(item.x - p.x, item.y - p.y) < 50) {
+            item.active = false;
+            if (item.type === "ak117_mythic") { p.weaponId = "ak117_mythic"; showBanner("AK117 MYTHIQUE ÉQUIPÉE !"); }
+            if (item.type === "plate") { p.armor = Math.min(100, p.armor + 40); }
+            if (item.type === "medkit") { p.hp = Math.min(100, p.hp + 35); }
+            setTimeout(() => { item.active = true; }, 12000);
+          }
+        }
+
+        for (const bot of state.bots) {
+          if (bot.hp <= 0) continue;
+          bot.aiTimer = (bot.aiTimer || 0) - dt;
+          if (bot.aiTimer <= 0) {
+            bot.aiTimer = 1.2 + Math.random() * 1.3;
+            bot.dir = (bot.dir || 0) + (Math.random() - 0.5) * 2.1;
+          }
+          bot.x = Math.max(50, Math.min(state.worldSize - 50, bot.x + Math.cos(bot.dir) * 125 * dt));
+          bot.y = Math.max(50, Math.min(state.worldSize - 50, bot.y + Math.sin(bot.dir) * 125 * dt));
+          const distToPlayer = Math.hypot(p.x - bot.x, p.y - bot.y);
+          bot.aim = Math.atan2(p.y - bot.y, p.x - bot.x);
+          if (distToPlayer < 380 && p.hp > 0 && now - (bot.lastShot || 0) > 650) {
+            bot.lastShot = now;
+            if (Math.random() < 0.35) {
+              damageEntity(p, 7);
+              if (p.hp <= 0) pushKill(bot.name, p.name, bot.weaponId === "ak117_mythic" ? "AK117 [MYTHIQUE]" : "M4 Tactique", bot.weaponId === "ak117_mythic");
+            }
+          }
+        }
+
+        let autoTarget = false;
+        if (settings.fireMode === "auto" && !p.downed && p.hp > 0) {
+          for (const bot of state.bots) {
+            if (bot.hp > 0 && Math.hypot(bot.x - p.x, bot.y - p.y) < 420) {
+              p.aim = Math.atan2(bot.y - p.y, bot.x - p.x); autoTarget = true; break;
+            }
+          }
+        }
+        if ((state.firing || autoTarget) && !p.downed && p.hp > 0) tryShoot(now);
+
+        const leadDist = state.ads ? 36 : settings.tppLead;
+        const shoulder = state.ads ? 24 : settings.tppOffsetX;
+        const targetCamX = p.x + Math.cos(p.aim) * leadDist - Math.sin(p.aim) * shoulder;
+        const targetCamY = p.y + Math.sin(p.aim) * leadDist + Math.cos(p.aim) * shoulder;
+        const lerp = 1 - Math.exp(-10 * dt);
+        state.camX += (targetCamX - state.camX) * lerp;
+        state.camY += (targetCamY - state.camY) * lerp;
+
+        for (const b of bulletPool) if (b.active) { b.x += b.vx * dt; b.y += b.vy * dt; if ((b.life -= dt) <= 0) b.active = false; }
+        for (const pt of particlePool) if (pt.active) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; if ((pt.life -= dt) <= 0) pt.active = false; }
+
+        document.getElementById("hpFill").style.width = `${Math.max(0, Math.min(100, p.hp))}%`;
+        document.getElementById("armorFill").style.width = `${Math.max(0, Math.min(100, p.armor))}%`;
+        document.getElementById("hpText").textContent = Math.ceil(p.hp);
+        document.getElementById("armorText").textContent = Math.ceil(p.armor);
+        document.getElementById("killCounter").textContent = `KILLS: ${p.kills}`;
+        const aliveBots = state.bots.filter((b) => b.hp > 0).length;
+        document.getElementById("aliveCount").textContent = `VIVANTS: ${(p.hp > 0 ? 1 : 0) + aliveBots}`;
+        document.getElementById("zoneInfo").textContent = `ZONE: ${Math.round((state.zone.radius / 1050) * 100)}%`;
+
+        const canRevive = state.ally.downed && state.ally.hp > 0 && Math.hypot(state.ally.x - p.x, state.ally.y - p.y) < 130;
+        btnRevive.classList.toggle("hidden", !canRevive);
+        btnRespawn.classList.toggle("hidden", p.hp > 0);
+
+        document.getElementById("killFeed").innerHTML = state.killFeed.map((k) =>
+          `<div class="kill-item ${k.isMythic ? "mythic" : ""}">${k.killer} ➔ ${k.victim} [${k.weapon}]</div>`
+        ).join("");
+      }
+
+      function getSkinColor(skin, isMe) {
+        if (skin === "Obsidienne Mythique") return "#6d28d9";
+        if (skin === "Émeraude Tactique") return "#10b981";
+        return isMe ? "#f97316" : "#ef4444";
+      }
+
+      function drawCharacter(ex, ey, aim, skin, weaponId, label, isMe, downed) {
+        const lift = isMe ? state.jumpZ * 0.35 : 0;
+        const bodyY = ey - lift;
+        const isSliding = isMe && state.sliding;
+        const mainColor = downed ? "#eab308" : getSkinColor(skin, isMe);
+        const hasMythic = weaponId === "ak117_mythic";
+
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(ex, ey + 6, isSliding ? 18 : 14, isSliding ? 8 : 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (hasMythic && settings.quality === "high") {
+          ctx.strokeStyle = "rgba(255,59,141,0.5)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ex, bodyY, 21, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(ex, bodyY);
+        ctx.rotate(aim);
+
+        ctx.fillStyle = mainColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, isSliding ? 14 : 10, isSliding ? 10 : 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(3, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = hasMythic ? "#ff3b8d" : "#cbd5e1";
+        ctx.fillRect(6, 4, 17, 4);
+        ctx.restore();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, ex, bodyY - 22);
+      }
+
+      function render() {
+        const w = window.innerWidth, h = window.innerHeight;
+        const zoom = state.ads ? 1.14 : 1.0;
+
+        ctx.fillStyle = "#141c24";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-state.camX, -state.camY);
+
+        for (const b of state.buildings) {
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+        }
+
+        for (const l of state.loots) {
+          if (!l.active) continue;
+          ctx.fillStyle = l.type === "ak117_mythic" ? "#ff3b8d" : l.type === "plate" ? "#38bdf8" : "#22c55e";
+          ctx.beginPath();
+          ctx.arc(l.x, l.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (state.ally.hp > 0) {
+          drawCharacter(
+            state.ally.x, state.ally.y, state.ally.aim, state.ally.skin, state.ally.weaponId,
+            `${state.ally.name} ${state.ally.downed ? "[KO]" : ""}`, false, state.ally.downed
+          );
+        }
+
+        for (const bot of state.bots) {
+          if (bot.hp <= 0) continue;
+          drawCharacter(bot.x, bot.y, bot.aim, bot.skin, bot.weaponId, `${bot.name} (${Math.ceil(bot.hp)})`, false, false);
+        }
+
+        if (state.player.hp > 0) {
+          drawCharacter(
+            state.player.x, state.player.y, state.player.aim, state.player.skin, state.player.weaponId,
+            `${state.player.name} (${Math.ceil(state.player.hp)})`, true, state.player.downed
+          );
+        }
+
+        for (const b of bulletPool) if (b.active) {
+          ctx.fillStyle = b.mythic ? "#ff3b8d" : "#facc15";
+          ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const pt of particlePool) if (pt.active) {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x, pt.y, 4, 4);
+        }
+
+        ctx.restore();
+
+        const cx = w / 2, cy = h / 2, gap = (state.ads ? 6 : 12) + state.recoilOffset;
+        ctx.strokeStyle = state.player.weaponId === "ak117_mythic" ? "#ff3b8d" : "#22c55e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - gap - 6, cy); ctx.lineTo(cx - gap, cy);
+        ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + 6, cy);
+        ctx.moveTo(cx, cy - gap - 6); ctx.lineTo(cx, cy - gap);
+        ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + 6);
+        ctx.stroke();
+      }
+
+      let lastFrame = performance.now();
+      function loop(now) {
+        const minInterval = 1000 / settings.fpsCap;
+        const elapsed = now - lastFrame;
+        if (elapsed >= minInterval) {
+          const dt = Math.min(elapsed / 1000, 0.05);
+          lastFrame = now - (elapsed % minInterval);
+          update(dt, now);
+          render();
+        }
+        requestAnimationFrame(loop);
+      }
